@@ -6,8 +6,6 @@
 # empty. ConfigCenter's documented ROM location is fixed and repo-relative.
 _d4rk_config_center_product_path := packages/apps/ConfigCenter/product
 
-$(call inherit-product, $(_d4rk_config_center_product_path)/lineageparts.mk)
-
 PRODUCT_PACKAGE_OVERLAYS := \
     $(_d4rk_config_center_product_path)/overlay \
     $(PRODUCT_PACKAGE_OVERLAYS)

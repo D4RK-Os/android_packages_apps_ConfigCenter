@@ -2,13 +2,12 @@
 
 This guide prepares source changes on the ROM build server. It does not claim that a ROM has been built or that the fixes have passed device testing.
 
-## What the three fixes do
+## What the resource fixes do
 
-1. **ConfigCenter → Gestures:** installs the compatible LineageParts package and catalog containing `touchscreen_gesture_settings`. This addresses the Settings preference-inflation crash.
-2. **Individual App info:** selects the native `com.android.settings.overlay.FeatureFactoryImpl` when Google Settings Intelligence is absent. This prevents SettingsGoogle from selecting its missing Google battery-history provider. If SettingsGoogle defines the resource in its own vendor directory, that final definition must be aligned separately.
-3. **Lock-screen long-press button:** sets SystemUI's `config_wallpaperPickerPackage` to the installed `com.android.wallpaper` ThemePicker instead of the absent Google Wallpaper package.
+1. **Individual App info:** selects the native `com.android.settings.overlay.FeatureFactoryImpl` when Google Settings Intelligence is absent. This prevents SettingsGoogle from selecting its missing Google battery-history provider. If SettingsGoogle defines the resource in its own vendor directory, that final definition must be aligned separately.
+2. **Lock-screen long-press button:** sets SystemUI's `config_wallpaperPickerPackage` to the installed `com.android.wallpaper` ThemePicker instead of the absent Google Wallpaper package.
 
-No ConfigCenter controls, setting providers, fragment names, branding, logo, credits, or links are changed.
+Current D4RK OS builds use `WITH_GMS=false` and `android_packages_apps_Settings:V3-END`, which removes the LineageParts preferences. The ConfigCenter Gestures shortcut is removed; native Settings still has its own Gestures page.
 
 ## 1. Clone ConfigCenter's integration branch
 
@@ -17,51 +16,14 @@ Run on the build server:
 ```sh
 cd ~/havoc
 test ! -e packages/apps/ConfigCenter
-git clone --branch d4rk-v3-rom-integration --single-branch \
-    https://github.com/NothingnessN/ConfigCenter.git \
+git clone --branch V3-END --single-branch \
+    https://github.com/D4RK-Os/android_packages_apps_ConfigCenter.git \
     packages/apps/ConfigCenter
 ```
 
-If `packages/apps/ConfigCenter` already exists, preserve it and update it deliberately rather than deleting it. The required source is branch `d4rk-v3-rom-integration`.
+If `packages/apps/ConfigCenter` already exists, preserve it and update it deliberately rather than deleting it.
 
-## 2. Apply Settings patch 0004
-
-Patch `0004` follows the existing Settings patches `0001`–`0003`:
-
-```sh
-cd ~/havoc
-CONFIG_CENTER="$PWD/packages/apps/ConfigCenter"
-
-git -C packages/apps/Settings apply --check \
-    "$CONFIG_CENTER/patches/settings/0004-Settings-require-LineageParts.patch"
-git -C packages/apps/Settings apply \
-    "$CONFIG_CENTER/patches/settings/0004-Settings-require-LineageParts.patch"
-```
-
-## 3. Place the pinned LineageParts source
-
-LineageParts remains a separate upstream project; it is not copied into the ConfigCenter repository.
-
-```sh
-cd ~/havoc
-test ! -e packages/apps/LineageParts
-git clone --branch thirteen --single-branch \
-    https://github.com/Havoc-OS/android_packages_apps_LineageParts.git \
-    packages/apps/LineageParts
-git -C packages/apps/LineageParts checkout --detach \
-    6bb38ac07319582679525fb20fc4af16a3dbba15
-git -C packages/apps/LineageParts rev-parse HEAD
-```
-
-Expected commit:
-
-```text
-6bb38ac07319582679525fb20fc4af16a3dbba15
-```
-
-Do not replace it with the newer upstream `lineage-20.0` head.
-
-## 4. Add the product include
+## 2. Add the product include
 
 Open the top-level product makefile that already selects the ROM and GApps configuration:
 
@@ -78,7 +40,7 @@ include packages/apps/ConfigCenter/product/d4rk_crash_fixes.mk
 
 Do not use `inherit-product` for this line. The direct include ensures the corrective product overlay precedes inherited overlay paths.
 
-## 5. Verify build variables after `lunch`
+## 3. Verify build variables after `lunch`
 
 ```sh
 cd ~/havoc
@@ -94,9 +56,9 @@ Before building, verify:
 
 - `packages/apps/ConfigCenter/product/overlay` is the first matching product-overlay root.
 - The same path is present in `PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS`.
-- The final command prints `LineageParts`.
+- The final command prints nothing.
 
-## 6. Handle a separate SettingsGoogle factory resource
+## 4. Handle a separate SettingsGoogle factory resource on older checkouts
 
 The base Android 13 Settings source already uses the native factory. SettingsGoogle may override it from a separate vendor resource directory, which the `packages/apps/Settings` overlay cannot target.
 
@@ -127,13 +89,13 @@ python3 packages/apps/ConfigCenter/tools/fix_rom_crash_resources.py \
 
 The tool creates a `.d4rk-crash-fix.bak` backup and refuses unknown, duplicate, or markup-containing definitions.
 
-**Alternative:** stop selecting the SettingsGoogle replacement in the server's product/GApps configuration and use the supplied native `Settings` module. Native Settings already selects `com.android.settings.overlay.FeatureFactoryImpl`. This avoids the missing Settings Intelligence dependency but intentionally removes Google-only Settings integrations. The exact module-selection file exists only on the server and was not available for local editing.
+Current D4RK OS selects native `Settings` via `WITH_GMS=false` and does not need this resource edit.
 
-## 7. Build and flash using your normal server process
+## 5. Build and flash using your normal server process
 
 No generic build or flashing command is provided here because the device/product invocation belongs to the server configuration. Review the source changes, then use the project's established build and installation procedure.
 
-## 8. Verify after the new build is installed
+## 6. Verify after the new build is installed
 
 ```sh
 adb shell pm path org.lineageos.lineageparts
@@ -147,15 +109,15 @@ adb shell cmd package resolve-activity --brief \
 
 Expected results:
 
-- LineageParts has an installed APK path.
+- `pm path` prints no LineageParts APK.
 - Settings reports `com.android.settings.overlay.FeatureFactoryImpl`.
 - SystemUI reports `com.android.wallpaper`.
 - `ACTION_SET_WALLPAPER` resolves to the installed ThemePicker.
 
 Then manually retest:
 
-1. ConfigCenter → Gestures.
-2. Individual App info.
+1. Settings → Display.
+2. Individual App info and native Settings → Gestures.
 3. The actual lock-screen long-press settings button.
 
 ## Not verified by this repository work

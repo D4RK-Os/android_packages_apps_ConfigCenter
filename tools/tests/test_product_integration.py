@@ -31,7 +31,7 @@ class ProductIntegrationTest(unittest.TestCase):
         for relative in expected:
             self.assertTrue((overlay / relative).is_file(), relative)
 
-    def test_complete_fragment_prepends_overlay_and_inherits_package_list(self):
+    def test_fragment_prepends_overlay_without_adding_packages(self):
         text = (ROOT / "product/d4rk_crash_fixes.mk").read_text()
         self.assertIn(
             "_d4rk_config_center_product_path := packages/apps/ConfigCenter/product",
@@ -44,15 +44,8 @@ class ProductIntegrationTest(unittest.TestCase):
         self.assertLess(own_overlay, inherited)
         exclusion = text.index("PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS :=")
         self.assertIn("$(_d4rk_config_center_product_path)/overlay", text[exclusion:])
-        self.assertIn("/lineageparts.mk)", text)
-
-    def test_lineageparts_package_is_explicit(self):
-        self.assertEqual(
-            (ROOT / "product/lineageparts.mk").read_text().splitlines()[-1],
-            "PRODUCT_PACKAGES += LineageParts",
-        )
-        patch = (ROOT / "patches/settings/0004-Settings-require-LineageParts.patch").read_text()
-        self.assertIn('+        "LineageParts",', patch)
+        self.assertNotIn("inherit-product", text)
+        self.assertNotIn("PRODUCT_PACKAGES", text)
 
     def assert_single_string(self, path, name, value):
         root = ET.parse(path).getroot()

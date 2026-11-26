@@ -7,43 +7,16 @@ Nothing in this checklist has been run on the build server. Replace every placeh
 ```sh
 cd ~/havoc
 test ! -e packages/apps/ConfigCenter
-git clone --branch d4rk-v3-rom-integration --single-branch \
-    https://github.com/NothingnessN/ConfigCenter.git \
+git clone --branch V3-END --single-branch \
+    https://github.com/D4RK-Os/android_packages_apps_ConfigCenter.git \
     packages/apps/ConfigCenter
 ```
 
 If that destination already exists, inspect and preserve it instead of overwriting it; use the integration branch as the source of the new files.
 
-## 2. Apply the fourth Settings patch
+Use `WITH_GMS=false` and the D4RK Settings V3-END branch, which removes the LineageParts preferences.
 
-```sh
-cd ~/havoc
-CONFIG_CENTER="$PWD/packages/apps/ConfigCenter"
-
-git -C packages/apps/Settings apply --check \
-    "$CONFIG_CENTER/patches/settings/0004-Settings-require-LineageParts.patch"
-git -C packages/apps/Settings apply \
-    "$CONFIG_CENTER/patches/settings/0004-Settings-require-LineageParts.patch"
-```
-
-This patch is intended to follow the existing `0001`–`0003` Settings patches.
-
-## 3. Place the pinned LineageParts source
-
-```sh
-cd ~/havoc
-test ! -e packages/apps/LineageParts
-git clone --branch thirteen --single-branch \
-    https://github.com/Havoc-OS/android_packages_apps_LineageParts.git \
-    packages/apps/LineageParts
-git -C packages/apps/LineageParts checkout --detach \
-    6bb38ac07319582679525fb20fc4af16a3dbba15
-git -C packages/apps/LineageParts rev-parse HEAD
-```
-
-The final command must print `6bb38ac07319582679525fb20fc4af16a3dbba15`.
-
-## 4. Include the product integration
+## 2. Include the product integration
 
 Open the top-level product makefile that already inherits the ROM and GApps configuration:
 
@@ -60,7 +33,7 @@ include packages/apps/ConfigCenter/product/d4rk_crash_fixes.mk
 
 Use a direct `include`; do not replace it with `inherit-product`.
 
-## 5. Check the product after `lunch`
+## 3. Check the product after `lunch`
 
 ```sh
 cd ~/havoc
@@ -76,9 +49,9 @@ Expected before building:
 
 - `packages/apps/ConfigCenter/product/overlay` is the first matching product-overlay root.
 - The same path appears in `PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS`.
-- The last command prints `LineageParts`.
+- The last command prints nothing.
 
-## 6. SettingsGoogle risk check
+## 4. SettingsGoogle risk check for older checkouts
 
 Find every real definition, including definitions in a separate SettingsGoogle vendor resource directory:
 
@@ -101,9 +74,9 @@ python3 packages/apps/ConfigCenter/tools/fix_rom_crash_resources.py \
 
 Review the displayed diff before `--apply`. The tool accepts only the confirmed Google value or the already-correct native value, and preserves a `.d4rk-crash-fix.bak` backup.
 
-Alternatively, stop selecting the `SettingsGoogle` replacement in the product/GApps configuration and build the supplied native `Settings` module. Native Settings already uses `com.android.settings.overlay.FeatureFactoryImpl`; this avoids the missing Google Settings Intelligence dependency but intentionally drops Google-only Settings integrations. The exact module-selection edit must be made in the server's GApps/product files, which are not available locally.
+Current D4RK OS selects native `Settings` via `WITH_GMS=false` and does not need this resource edit.
 
-## 7. Verify after your normal build, installation, and boot
+## 5. Verify after your normal build, installation, and boot
 
 ```sh
 adb shell pm path org.lineageos.lineageparts
@@ -117,9 +90,9 @@ adb shell cmd package resolve-activity --brief \
 
 Expected:
 
-- `pm path` returns a LineageParts APK path.
+- `pm path` prints no LineageParts APK.
 - Settings reports `com.android.settings.overlay.FeatureFactoryImpl`.
 - SystemUI reports `com.android.wallpaper`.
 - The wallpaper action resolves to the installed ThemePicker.
 
-Finally retest ConfigCenter → Gestures, individual App info, and the actual lock-screen long-press button. A successful local test run does not replace this post-build device verification.
+Finally retest Display, native Gestures, individual App info, and the actual lock-screen long-press button. A successful local test run does not replace this post-build device verification.

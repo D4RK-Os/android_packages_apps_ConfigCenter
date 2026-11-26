@@ -1,30 +1,17 @@
 # Android 13 crash fixes
 
-These changes address the three captured failures without changing ConfigCenter's controls, native setting providers, fragment names, branding, logo, credits, or links. No runtime compatibility classes or exception-suppression patches are added.
+These resource overlays select the native Settings factory and the installed wallpaper picker. Current D4RK OS builds use `WITH_GMS=false`; their Settings V3-END branch removes the LineageParts preferences and ConfigCenter no longer adds its Gestures shortcut.
 
 Use [`INSTALL_CRASH_FIXES.md`](INSTALL_CRASH_FIXES.md) for the complete setup guide or [`SERVER_COMMANDS.md`](SERVER_COMMANDS.md) for the short command checklist.
 
 ## What is fixed locally
 
-- `../settings/0004-Settings-require-LineageParts.patch` adds `LineageParts` to the Android 13 Settings module's required packages. The original supplied Settings source is not stored or modified here.
-- Apply it after the existing three Settings patches.
-- `../../product/d4rk_crash_fixes.mk` is the preferred one-line product integration. It includes LineageParts and a source overlay containing the two confirmed resource corrections.
-- `../../product/lineageparts.mk` remains available if you want only the LineageParts package and will fix the two resource definitions in their original server files.
-- Use `Havoc-OS/android_packages_apps_LineageParts`, branch **`thirteen`**, pinned to commit `6bb38ac07319582679525fb20fc4af16a3dbba15`. It is synchronized with the pinned Havoc Lineage SDK from October 2023 and includes the expected `VendorSupport-preference` dependency. Its `parts_catalog.xml` contains `touchscreen_gesture_settings`, with its fragment and XML present. Do not substitute the newer upstream `lineage-20.0` head.
+- `../../product/d4rk_crash_fixes.mk` includes the source overlay containing both resource corrections.
 - `../../tools/fix_rom_crash_resources.py` prepares the two resource-value corrections in XML override files you explicitly select on the server. It defaults to a dry run, preserves other XML text, and keeps exclusive backups when applying changes.
 
 The patch, product integration, tool, and documentation are prepared in source form. The server product/resource changes and a new ROM build are **not** applied or runtime-verified here.
 
-## 1. Install LineageParts: ConfigCenter → native Gestures
-
-Copy/sync the recovered LineageParts source to `packages/apps/LineageParts` on the server. It builds the `LineageParts` module and requires its existing platform-signed privileged permission whitelist.
-
-From the server's ROM root, with ConfigCenter at `packages/apps/ConfigCenter`:
-
-```sh
-CONFIG_CENTER="$PWD/packages/apps/ConfigCenter"
-git -C packages/apps/Settings apply "$CONFIG_CENTER/patches/settings/0004-Settings-require-LineageParts.patch"
-```
+## 1. Use the resource overlay
 
 In your top-level ROM product makefile, **after** the GApps/product configuration, directly include the complete fix set:
 
@@ -32,9 +19,7 @@ In your top-level ROM product makefile, **after** the GApps/product configuratio
 include packages/apps/ConfigCenter/product/d4rk_crash_fixes.mk
 ```
 
-Use `include`, not `inherit-product`, for this complete fragment. Android product inheritance expands sibling nodes by path order, while a direct include writes the overlay path into the top-level product before inherited overlay values are expanded. Android 13 gives the first matching `PRODUCT_PACKAGE_OVERLAYS` path priority. The fragment excludes this specific path from automatic RRO conversion, keeping both corrections as deterministic compile-time resources rather than runtime overlay packages. It separately inherits its small `lineageparts.mk` package list through the standard product mechanism.
-
-The product inclusion is important if `SettingsGoogle` overrides the native `Settings` module: a `required` dependency on an APK that is not installed does not ensure LineageParts ships. Keep `LineageParts`, its catalog key, and the native Gestures destination; do not remove the whole Gestures page.
+Use `include`, not `inherit-product`, for this fragment. Android product inheritance expands sibling nodes by path order, while a direct include writes the overlay path into the top-level product before inherited overlay values are expanded. Android 13 gives the first matching `PRODUCT_PACKAGE_OVERLAYS` path priority. The fragment excludes this path from automatic RRO conversion, keeping both corrections as compile-time resources.
 
 After `lunch`, confirm the integration before starting the long build:
 
@@ -44,7 +29,7 @@ get_build_var PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS
 get_build_var PRODUCT_PACKAGES | tr ' ' '\n' | grep -x LineageParts
 ```
 
-`packages/apps/ConfigCenter/product/overlay` must be the first matching product-overlay root and must appear in the RRO exclusion list. `LineageParts` must be printed by the final command.
+`packages/apps/ConfigCenter/product/overlay` must be the first matching product-overlay root and must appear in the RRO exclusion list. The final command should print nothing.
 
 ## 2. App info: correct the selected Settings variant/dependencies
 
@@ -97,7 +82,7 @@ adb shell cmd overlay lookup --user 0 com.android.settings com.android.settings:
 adb shell cmd overlay lookup --user 0 com.android.systemui com.android.systemui:string/config_wallpaperPickerPackage
 ```
 
-Expect an installed LineageParts path, the native factory, and `com.android.wallpaper` when using the complete product fragment. Also inspect the build output to confirm both overlay resource directories were discovered. If the final SettingsGoogle module uses only a separate vendor resource directory, the `packages/apps/Settings` source overlay will not target that directory; use the XML-alignment alternative on the module's actual `config_featureFactory` definition. If keeping the Google factory instead, omit the Settings correction and verify the matching Settings Intelligence package/provider exists. Then retest Gestures, individual App info, and the actual lock-screen long-press button. No new ROM build has been verified by this repository work.
+Expect no LineageParts APK path, the native factory, and `com.android.wallpaper`. Then retest Display, native Gestures, individual App info, and the actual lock-screen long-press button.
 
 Host-only resource-tool tests:
 
