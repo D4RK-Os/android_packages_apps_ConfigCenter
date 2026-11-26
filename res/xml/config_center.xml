@@ -38,12 +38,6 @@
         android:fragment="com.d4rk.config.center.fragments.Buttons"
         android:icon="@drawable/ic_settings_buttons" />
 
-    <Preference
-        android:key="gesture_settings"
-        android:title="@string/d4rk_gestures_title"
-        android:summary="@string/d4rk_gestures_summary"
-        android:fragment="com.android.settings.gestures.GestureSettings"
-        android:icon="@drawable/d4rk_ic_settings_gestures" />
 
     <Preference
         android:key="notifications_category"

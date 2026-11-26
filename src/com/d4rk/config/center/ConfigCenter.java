@@ -21,8 +21,6 @@ import android.text.TextUtils;
 
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
 import com.android.settings.SettingsPreferenceFragment;
-import com.android.settings.core.BasePreferenceController;
-import com.android.settings.gestures.GesturesSettingPreferenceController;
 
 public class ConfigCenter extends SettingsPreferenceFragment {
     @Override
@@ -32,10 +30,6 @@ public class ConfigCenter extends SettingsPreferenceFragment {
 
         if (!getResources().getBoolean(com.android.internal.R.bool.config_supportSmartPixels)) {
             removePreference("battery_category");
-        }
-        if (new GesturesSettingPreferenceController(requireContext()).getAvailabilityStatus()
-                != BasePreferenceController.AVAILABLE) {
-            removePreference("gesture_settings");
         }
         // Match the existing cutout consumer's device-availability condition.
         if (TextUtils.isEmpty(getString(
